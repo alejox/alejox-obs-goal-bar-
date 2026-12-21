@@ -3,6 +3,18 @@
 Each `## <version>` section becomes the description of that release, and the plugin's updater shows
 its items before installing (the Spanish ones when OBS is in Spanish, the English ones otherwise).
 
+## 0.1.11
+
+### Español
+
+- **YouTube:** los suscriptores vuelven a leerse cuando el canal no está en directo. YouTube cambió la cabecera del canal y la barra mostraba un error (o, en algunos canales, el número de otro canal).
+- **YouTube:** el directo se detecta aunque YouTube sirva la página en su variante nueva, así que las metas de me gusta, comentarios y membresías ya no pasan a «Sin directo» de vez en cuando.
+
+### English
+
+- **YouTube:** subscribers are read again while the channel is not live. YouTube changed the channel header and the bar showed an error (or, on some channels, another channel's number).
+- **YouTube:** the live stream is detected even when YouTube serves its new page variant, so likes, comments and membership goals no longer switch to "Offline" now and then.
+
 ## 0.1.10
 
 ### Español
