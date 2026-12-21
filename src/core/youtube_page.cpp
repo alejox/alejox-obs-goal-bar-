@@ -160,6 +160,40 @@ std::optional<std::string> canonical_video_id(std::string_view html)
 	return std::string(*id);
 }
 
+bool is_video_id(std::string_view id)
+{
+	if (id.size() != 11)
+		return false;
+	for (char c : id)
+		if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '-'))
+			return false;
+	return true;
+}
+
+// A variant of the watch page YouTube sometimes serves for /live (seen
+// 2026-12-21): no canonical link and no live details in the player response,
+// but the page data has the current video and its "watching now" counter.
+std::optional<std::string> live_video_from_page_data(std::string_view html)
+{
+	if (html.find(R"("pageHeaderRenderer":{)") != std::string_view::npos)
+		return std::nullopt; // a channel page
+	const size_t endpoint = html.find(R"("currentVideoEndpoint":{)");
+	if (endpoint == std::string_view::npos)
+		return std::nullopt;
+	const std::string_view window = html.substr(endpoint, 1500);
+	constexpr std::string_view watch = R"("watchEndpoint":{"videoId":")";
+	const auto id = string_after(window, window.find(watch), watch);
+	if (!id || !is_video_id(*id))
+		return std::nullopt;
+	const size_t counter = html.find(R"("videoViewCountRenderer":{)");
+	if (counter == std::string_view::npos)
+		return std::nullopt;
+	const std::string_view counter_window = html.substr(counter, kMarkerWindow);
+	if (counter_window.find(R"("isLive":true)") == std::string_view::npos)
+		return std::nullopt;
+	return std::string(*id);
+}
+
 std::optional<uint64_t> parse_likes(std::string_view html)
 {
 	constexpr std::string_view exact = R"("likeCount":")";
@@ -180,8 +214,44 @@ std::optional<uint64_t> parse_likes(std::string_view html)
 	return std::nullopt;
 }
 
+// The channel's own header on a channel page (layout seen 2026-12-21): the
+// visible text joins the counts with icons ("72197"), so the count is read from
+// its accessibility label, "721 subscribers, 97 videos". Only the header is
+// searched: the rest of the page lists other channels with their own counts.
+std::optional<uint64_t> header_subscribers(std::string_view html)
+{
+	constexpr size_t kHeaderWindow = 60000;
+	const size_t header = html.find(R"("pageHeaderRenderer":{)");
+	if (header == std::string_view::npos)
+		return std::nullopt;
+	const std::string_view window = html.substr(header, kHeaderWindow);
+	constexpr std::string_view label = R"("accessibilityLabel":")";
+	for (size_t at = window.find(label); at != std::string_view::npos; at = window.find(label, at + 1)) {
+		const auto text = string_after(window, at, label);
+		if (!text || text->find("subscriber") == std::string_view::npos)
+			continue;
+		if (const auto count = parse_subscriber_text(text->substr(0, text->find(','))))
+			return count;
+	}
+	// The same header with the counts as text: {"content":"12.3K subscribers"}.
+	constexpr std::string_view content = R"("content":")";
+	for (size_t at = window.find(content); at != std::string_view::npos; at = window.find(content, at + 1)) {
+		const auto text = string_after(window, at, content);
+		if (text && text->size() < 64 && text->find("subscriber") != std::string_view::npos)
+			if (const auto count = parse_subscriber_text(*text))
+				return count;
+	}
+	return std::nullopt;
+}
+
 std::optional<uint64_t> parse_subscribers(std::string_view html)
 {
+	// A channel page (the channel is not live): only its header counts. The
+	// first "subscriberCountText" there can belong to a featured channel.
+	if (html.find(R"("pageHeaderRenderer":{)") != std::string_view::npos)
+		return header_subscribers(html);
+
+	// A watch page (live): the video owner's count.
 	const size_t block = html.find(R"("subscriberCountText":)");
 	if (block != std::string_view::npos) {
 		const std::string_view window = html.substr(block, kMarkerWindow);
@@ -287,8 +357,10 @@ YoutubeLiveSnapshot parse_youtube_live_page(std::string_view html)
 {
 	YoutubeLiveSnapshot snap;
 	snap.subscribers = parse_subscribers(html);
-	const auto video = canonical_video_id(html);
+	std::optional<std::string> video = canonical_video_id(html);
 	if (!video || html.find(R"("isLiveNow":true)") == std::string_view::npos)
+		video = live_video_from_page_data(html);
+	if (!video)
 		return snap;
 	snap.live = true;
 	snap.video_id = video;

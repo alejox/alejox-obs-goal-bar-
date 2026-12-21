@@ -23,6 +23,52 @@ constexpr const char *kChannelPage =
 	R"(</head><script>var ytInitialData = {"metadataRows":[{"metadataParts":[{"text":)"
 	R"({"content":"12.3K subscribers"}}]}]};</script></html>)";
 
+// The channel header as of 2026-12-21 (trimmed from @alejoxcode/live while
+// offline): the visible text is "72197" (counts joined by icons); the count is
+// in the accessibility label. Featured channels come first with their own
+// subscriberCountText (as on @MrBeast, which then read 125K instead of 532M).
+constexpr const char *kChannelHeader2026 =
+	R"(<html><head><link rel="canonical" href="https://www.youtube.com/channel/UCX6OQ3DkcsbYNE6H8uQQuVA">)"
+	R"(</head><script>var ytInitialData = {"header":{"pageHeaderRenderer":{"pageTitle":"MrBeast","content":)"
+	R"({"pageHeaderViewModel":{"metadata":{"contentMetadataViewModel":{"metadataRows":[{"metadataParts":[)"
+	R"({"text":{"content":"@MrBeast"}},{"text":{"content":"532M1K","attachmentRuns":[]},)"
+	R"("accessibilityLabel":"532 million subscribers, 1K videos"}]}]}}}}}},)"
+	R"("contents":{"gridChannelRenderer":{"videoCountText":{"runs":[{"text":"5"},{"text":" videos"}]},)"
+	R"("subscriberCountText":{"accessibility":{"accessibilityData":{"label":"125 thousand subscribers"}},)"
+	R"("simpleText":"125K subscribers"}}}};</script></html>)";
+
+constexpr const char *kSmallChannelHeader2026 =
+	R"({"pageHeaderRenderer":{"pageTitle":"Alejox","content":{"pageHeaderViewModel":{"metadata":)"
+	R"({"contentMetadataViewModel":{"metadataRows":[{"metadataParts":[{"text":{"content":"72197"},)"
+	R"("accessibilityLabel":"721 subscribers, 97 videos"}]}]}}}}})";
+
+// A header without any subscriber count (hidden by the channel): no number
+// from another channel is taken.
+constexpr const char *kHiddenCountHeader =
+	R"({"pageHeaderRenderer":{"pageTitle":"Hidden","content":{"pageHeaderViewModel":{"metadata":)"
+	R"({"contentMetadataViewModel":{"metadataRows":[{"metadataParts":[{"text":{"content":"97 videos"}}]}]}}}}},)"
+	R"("subscriberCountText":{"simpleText":"125K subscribers"}})";
+
+// The watch page variant YouTube sometimes serves for /live (trimmed from
+// @LofiGirl/live, 2026-12-21): canonical "undefined", no liveBroadcastDetails;
+// the page data has the current video and a live "watching now" counter.
+constexpr const char *kLiveVariant2026 =
+	R"(<html><head><link rel="canonical" href="undefined"></head><script>var ytInitialData = {)"
+	R"("currentVideoEndpoint":{"clickTrackingParams":"CAAQg2c","commandMetadata":{"webCommandMetadata":)"
+	R"({"url":"/watch?v=4t4AQ15yj1M","webPageType":"WEB_PAGE_TYPE_WATCH","rootVe":3832}},)"
+	R"("watchEndpoint":{"videoId":"4t4AQ15yj1M"}},"contents":{"videoPrimaryInfoRenderer":{"viewCount":)"
+	R"({"videoViewCountRenderer":{"viewCount":{"runs":[{"text":"6,949"},{"text":" watching now"}]},)"
+	R"("isLive":true,"extraShortViewCount":{"simpleText":"6.9K"}}},)"
+	R"("accessibilityText":"like this video along with 21,246 other people"},)"
+	R"("videoSecondaryInfoRenderer":{"owner":{"videoOwnerRenderer":{"subscriberCountText":)"
+	R"({"accessibility":{"accessibilityData":{"label":"15.8 million subscribers"}},)"
+	R"("simpleText":"15.8M subscribers"}}}}}};</script></html>)";
+
+// The same variant for a video that is not live (a premiere or a VOD).
+constexpr const char *kVodVariant2026 =
+	R"(<link rel="canonical" href="undefined">{"currentVideoEndpoint":{"watchEndpoint":{"videoId":"rFZHOHl-L8A"}},)"
+	R"("videoViewCountRenderer":{"viewCount":{"simpleText":"1,234 views"},"originalViewCount":"1234"}})";
+
 constexpr const char *kUpcomingPage =
 	R"(<link rel="canonical" href="https://www.youtube.com/watch?v=abcdefghijk">)"
 	R"({"videoDetails":{"isLiveContent":true,"isUpcoming":true},"liveBroadcastDetails":{"isLiveNow":false,)"
@@ -152,4 +198,31 @@ TEST_CASE(live_url_forces_english)
 {
 	CHECK_EQ(youtube_live_url("https://www.youtube.com/@LofiGirl"),
 		 std::string("https://www.youtube.com/@LofiGirl/live?hl=en"));
+}
+
+TEST_CASE(channel_header_2026_reads_the_accessibility_label)
+{
+	const YoutubeLiveSnapshot big = parse_youtube_live_page(kChannelHeader2026);
+	CHECK(!big.live);
+	REQUIRE(big.subscribers.has_value());
+	CHECK_EQ(*big.subscribers, uint64_t{532000000}); // not the featured channel's 125K
+	const YoutubeLiveSnapshot small = parse_youtube_live_page(kSmallChannelHeader2026);
+	REQUIRE(small.subscribers.has_value());
+	CHECK_EQ(*small.subscribers, uint64_t{721});
+	CHECK(!parse_youtube_live_page(kHiddenCountHeader).subscribers.has_value());
+}
+
+TEST_CASE(live_page_variant_2026_is_live)
+{
+	const YoutubeLiveSnapshot snap = parse_youtube_live_page(kLiveVariant2026);
+	CHECK(snap.live);
+	REQUIRE(snap.video_id.has_value());
+	CHECK_EQ(*snap.video_id, std::string("4t4AQ15yj1M"));
+	REQUIRE(snap.likes.has_value());
+	CHECK_EQ(*snap.likes, uint64_t{21246});
+	REQUIRE(snap.subscribers.has_value());
+	CHECK_EQ(*snap.subscribers, uint64_t{15800000});
+	CHECK(!parse_youtube_live_page(kVodVariant2026).live);
+	// A channel page is never read as live, even with a live video listed.
+	CHECK(!parse_youtube_live_page(kChannelHeader2026).live);
 }
