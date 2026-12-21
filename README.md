@@ -37,6 +37,7 @@ A native OBS source (no browser source, no web page, no external app). YouTube, 
 | ✍️ | **Manual mode** | Type the current value yourself; always available |
 | 🎉 | **Celebration** | When the goal is reached: a glow and confetti over the bar |
 | 🎬 | **Show a source** | Shows a scene source (image, text, audio or video). Audio and video play from the start and hide when they end |
+| 🔔 | **Sound** | Pick an audio file (MP3, WAV, OGG…) with its volume: the Goal Bar plays it itself, on stream and in recordings, with nothing to add to the scene, and optionally on your monitoring device |
 | 🔀 | **More actions (optional)** | Switch scene (and back after N s), save a Replay Buffer clip, take a screenshot. All off by default; tests never save clips |
 | ⏭️ | **Auto next goal** | After the celebration, the goal moves up by the step you choose |
 | ⌨️ | **Hotkeys** | "Goal Bar: Test celebration" and "Goal Bar: Reset goal", per source |

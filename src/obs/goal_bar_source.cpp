@@ -677,6 +677,21 @@ void unregister_hotkey(obs_hotkey_id &id)
 	id = OBS_INVALID_HOTKEY_ID;
 }
 
+// Audio thread: the goal sound's audio, while it plays.
+bool goal_bar_audio_render(void *data, uint64_t *ts_out, obs_source_audio_mix *audio_output, uint32_t mixers,
+			   size_t channels, size_t)
+{
+	auto *self = static_cast<GoalBarSource *>(data);
+	return self->actions && self->actions->sound().render_audio(ts_out, audio_output, mixers, channels);
+}
+
+void goal_bar_enum_sources(void *data, obs_source_enum_proc_t callback, void *param)
+{
+	auto *self = static_cast<GoalBarSource *>(data);
+	if (self->actions)
+		self->actions->sound().enum_active(callback, param);
+}
+
 const char *goal_bar_name(void *)
 {
 	return obs_module_text("GoalBar");
@@ -988,7 +1003,10 @@ void register_goal_bar_source()
 	obs_source_info info = {};
 	info.id = kSourceId;
 	info.type = OBS_SOURCE_TYPE_INPUT;
-	info.output_flags = OBS_SOURCE_VIDEO | OBS_SOURCE_SRGB;
+	// Composite, like a scene: the goal sound is a child media source whose
+	// audio comes out through the Goal Bar (see goal_sound.hpp). libobs refuses
+	// OBS_SOURCE_AUDIO on a composite source, so the bar has no mixer entry.
+	info.output_flags = OBS_SOURCE_VIDEO | OBS_SOURCE_SRGB | OBS_SOURCE_COMPOSITE;
 	info.get_name = goal_bar_name;
 	info.create = goal_bar_create;
 	info.destroy = goal_bar_destroy;
@@ -1000,6 +1018,9 @@ void register_goal_bar_source()
 	info.get_height = goal_bar_height;
 	info.video_tick = goal_bar_tick;
 	info.video_render = goal_bar_render;
+	info.audio_render = goal_bar_audio_render;
+	info.enum_active_sources = goal_bar_enum_sources;
+	info.enum_all_sources = goal_bar_enum_sources;
 	info.icon_type = OBS_ICON_TYPE_TEXT;
 	obs_register_source(&info);
 }
