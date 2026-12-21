@@ -37,6 +37,7 @@ Una fuente nativa de OBS (sin fuente de navegador, sin página web, sin app apar
 | ✍️ | **Modo manual** | Escribes el valor actual a mano; siempre disponible |
 | 🎉 | **Celebración** | Al cumplir la meta: brillo y confeti sobre la barra |
 | 🎬 | **Mostrar una fuente** | Muestra una fuente de la escena (imagen, texto, audio o video). Audio y video se reproducen desde el inicio y se ocultan al terminar |
+| 🔔 | **Sonido** | Elige un archivo de audio (MP3, WAV, OGG…) y su volumen: la propia Barra de meta lo reproduce, en el directo y en la grabación, sin agregar nada a la escena, y si quieres también en tu monitoreo |
 | 🔀 | **Más acciones (opcionales)** | Cambiar de escena (y volver tras N s), guardar un clip del búfer de repetición, tomar una captura. Todas desactivadas por defecto; la prueba nunca guarda clips |
 | ⏭️ | **Siguiente meta automática** | Tras la celebración, la meta sube según el incremento que elijas |
 | ⌨️ | **Atajos de teclado** | «Barra de meta: Probar celebración» y «Barra de meta: Reiniciar meta», por fuente |

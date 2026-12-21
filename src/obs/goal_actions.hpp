@@ -1,12 +1,14 @@
 // OBS adapter: executes the goal-reached actions decided by the core
 // ActionSequence (built-in celebration, show a scene source, restart media and
-// hide it again, switch scene and back, save the replay buffer, screenshot).
+// hide it again, switch scene and back, save the replay buffer, screenshot),
+// plus the goal sound (see goal_sound.hpp).
 // Thread-safe: trigger() and tick() may run on any thread; every frontend side
 // effect runs later on the UI thread.
 #pragma once
 
 #include "core/action_sequence.hpp"
 #include "core/celebration.hpp"
+#include "obs/goal_sound.hpp"
 
 #include <obs.h>
 
@@ -29,6 +31,7 @@ struct ActionSettings {
 	bool save_replay = false;
 	int replay_delay = 5;
 	bool take_screenshot = false;
+	SoundSettings sound; // played when the goal is reached
 };
 
 struct FrontendState; // shared with queued UI tasks
@@ -66,6 +69,9 @@ public:
 	// Video thread: advances the timers and executes due side effects.
 	Tick tick(float seconds);
 
+	// The goal sound, for the owner's audio callbacks.
+	GoalSound &sound() { return sound_; }
+
 private:
 	void execute(ActionCommand command, obs_source_t *target);
 	void show(obs_source_t *target);
@@ -85,6 +91,7 @@ private:
 	obs_weak_source_t *shown_ = nullptr; // the source made visible, if any
 	bool media_connected_ = false;
 	std::shared_ptr<FrontendState> frontend_;
+	GoalSound sound_;
 };
 
 } // namespace goalbar::obs

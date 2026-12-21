@@ -27,6 +27,10 @@ constexpr const char *kReturnSecondsKey = "return_seconds";
 constexpr const char *kSaveReplayKey = "save_replay";
 constexpr const char *kReplayDelayKey = "replay_delay";
 constexpr const char *kScreenshotKey = "take_screenshot";
+constexpr const char *kSoundKey = "goal_sound";
+constexpr const char *kSoundVolumeKey = "goal_sound_volume";
+constexpr const char *kSoundMonitorKey = "goal_sound_monitor";
+constexpr const char *kSoundFilter = "Audio (*.mp3 *.wav *.ogg *.oga *.flac *.m4a *.aac *.opus);;All files (*.*)";
 constexpr const char *kTestKey = "test_celebration";
 constexpr const char *kMediaEndedSignal = "media_ended";
 
@@ -286,6 +290,29 @@ void add_v2_properties(obs_properties_t *group)
 	obs_property_set_long_description(shot, obs_module_text("GoalBar.Actions.ScreenshotHint"));
 }
 
+bool sound_changed(obs_properties_t *props, obs_property_t *, obs_data_t *settings)
+{
+	const bool has_sound = *obs_data_get_string(settings, kSoundKey) != '\0';
+	obs_property_set_visible(obs_properties_get(props, kSoundVolumeKey), has_sound);
+	obs_property_set_visible(obs_properties_get(props, kSoundMonitorKey), has_sound);
+	return true;
+}
+
+// A sound file played by the Goal Bar itself: nothing to add to the scenes.
+void add_sound_properties(obs_properties_t *group)
+{
+	obs_property_t *file = obs_properties_add_path(group, kSoundKey, obs_module_text("GoalBar.Actions.Sound"),
+						       OBS_PATH_FILE, kSoundFilter, nullptr);
+	obs_property_set_long_description(file, obs_module_text("GoalBar.Actions.SoundHint"));
+	obs_property_set_modified_callback(file, sound_changed);
+	obs_property_t *volume = obs_properties_add_int_slider(
+		group, kSoundVolumeKey, obs_module_text("GoalBar.Actions.SoundVolume"), 0, 100, 5);
+	obs_property_int_set_suffix(volume, " %");
+	obs_property_t *monitor =
+		obs_properties_add_bool(group, kSoundMonitorKey, obs_module_text("GoalBar.Actions.SoundMonitor"));
+	obs_property_set_long_description(monitor, obs_module_text("GoalBar.Actions.SoundMonitorHint"));
+}
+
 void add_source_list(obs_properties_t *group, obs_source_t *owner)
 {
 	obs_property_t *list = obs_properties_add_list(group, kShowSourceKey, obs_module_text("GoalBar.Actions.ShowSource"),
@@ -314,6 +341,9 @@ ActionSettings read_action_settings(obs_data_t *settings)
 	out.save_replay = obs_data_get_bool(settings, kSaveReplayKey);
 	out.replay_delay = static_cast<int>(std::clamp<long long>(obs_data_get_int(settings, kReplayDelayKey), 0, 30));
 	out.take_screenshot = obs_data_get_bool(settings, kScreenshotKey);
+	out.sound.file = obs_data_get_string(settings, kSoundKey);
+	out.sound.volume = static_cast<int>(std::clamp<long long>(obs_data_get_int(settings, kSoundVolumeKey), 0, 100));
+	out.sound.monitor = obs_data_get_bool(settings, kSoundMonitorKey);
 	return out;
 }
 
@@ -329,6 +359,9 @@ void set_action_defaults(obs_data_t *settings)
 	obs_data_set_default_bool(settings, kSaveReplayKey, defaults.save_replay);
 	obs_data_set_default_int(settings, kReplayDelayKey, defaults.replay_delay);
 	obs_data_set_default_bool(settings, kScreenshotKey, defaults.take_screenshot);
+	obs_data_set_default_string(settings, kSoundKey, defaults.sound.file.c_str());
+	obs_data_set_default_int(settings, kSoundVolumeKey, defaults.sound.volume);
+	obs_data_set_default_bool(settings, kSoundMonitorKey, defaults.sound.monitor);
 }
 
 void add_action_properties(obs_properties_t *props, obs_source_t *owner, obs_property_clicked_t test_clicked,
@@ -338,6 +371,7 @@ void add_action_properties(obs_properties_t *props, obs_source_t *owner, obs_pro
 	obs_properties_add_bool(group, kCelebrateKey, obs_module_text("GoalBar.Actions.Celebrate"));
 	add_source_list(group, owner);
 	obs_properties_add_int(group, kShowSecondsKey, obs_module_text("GoalBar.Actions.ShowSeconds"), 1, 120, 1);
+	add_sound_properties(group);
 	obs_property_t *auto_next = obs_properties_add_bool(group, kAutoNextKey, obs_module_text("GoalBar.Actions.AutoNext"));
 	obs_property_set_modified_callback(auto_next, auto_next_changed);
 	obs_properties_add_int(group, settings_key::kStep, obs_module_text("GoalBar.Actions.Step"), 1, INT_MAX, 1);
@@ -348,7 +382,12 @@ void add_action_properties(obs_properties_t *props, obs_source_t *owner, obs_pro
 	obs_properties_add_group(props, kGroupKey, obs_module_text("GoalBar.Actions"), OBS_GROUP_NORMAL, group);
 }
 
-GoalActions::GoalActions(obs_source_t *owner) : owner_(owner), frontend_(std::make_shared<FrontendState>()) {}
+GoalActions::GoalActions(obs_source_t *owner)
+	: owner_(owner),
+	  frontend_(std::make_shared<FrontendState>()),
+	  sound_(owner)
+{
+}
 
 GoalActions::~GoalActions()
 {
@@ -366,8 +405,11 @@ GoalActions::~GoalActions()
 
 void GoalActions::configure(const ActionSettings &settings)
 {
-	std::lock_guard lock(mutex_);
-	settings_ = settings;
+	{
+		std::lock_guard lock(mutex_);
+		settings_ = settings;
+	}
+	sound_.configure(settings.sound);
 }
 
 void GoalActions::trigger(bool test)
@@ -399,6 +441,7 @@ void GoalActions::trigger(bool test)
 
 	++seed_;
 	media_ended_ = false;
+	sound_.play(); // a test run plays it too
 	obs_log(LOG_INFO, "goal actions started%s", test ? " (test)" : "");
 	for (const ActionCommand command : sequence_.start(plan, test))
 		execute(command, target);
