@@ -3,6 +3,16 @@
 Each `## <version>` section becomes the description of that release, and the plugin's updater shows
 its items before installing (the Spanish ones when OBS is in Spanish, the English ones otherwise).
 
+## 0.1.10
+
+### Español
+
+- **Sonido al cumplir la meta:** elige un archivo de audio (MP3, WAV, OGG…) en «Al cumplir la meta», con su volumen. Lo reproduce la propia Barra de meta: se oye en el directo y en la grabación sin agregar nada a la escena, y si quieres también en tu monitoreo. «Probar celebración» también lo toca.
+
+### English
+
+- **Sound when the goal is reached:** pick an audio file (MP3, WAV, OGG…) under "When the goal is reached", with its volume. The Goal Bar plays it itself: it is heard on stream and in recordings without adding anything to the scene, and optionally on your monitoring device. "Test celebration" plays it too.
+
 ## 0.1.9
 
 ### Español
