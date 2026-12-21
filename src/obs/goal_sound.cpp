@@ -42,8 +42,13 @@ obs_source_t *create_media(const std::string &file)
 void apply_levels(obs_source_t *media, const SoundSettings &settings)
 {
 	obs_source_set_volume(media, float(std::clamp(settings.volume, 0, 100)) / 100.0f);
+#if LIBOBS_API_MAJOR_VER >= 33
+	// "Monitor and output": heard on the monitoring device and still sent to the Goal Bar.
+	obs_source_set_monitoring_enabled(media, settings.monitor);
+#else
 	obs_source_set_monitoring_type(media, settings.monitor ? OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT
 							       : OBS_MONITORING_TYPE_NONE);
+#endif
 }
 
 // Takes the media source out of the Goal Bar and releases it. Never under the mutex.
